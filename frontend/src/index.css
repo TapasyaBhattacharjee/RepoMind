@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #faf9f7;
+    color: #1a1c1b;
+  }
+
+  code, pre, .font-code {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+.grid-bg {
+  background-image: 
+    linear-gradient(to right, #e3e2e0 1px, transparent 1px),
+    linear-gradient(to bottom, #e3e2e0 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.radial-grid-bg {
+  background-image: radial-gradient(#dadad8 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.node-line {
+  stroke: #c4c7c7;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Custom scrollbars for dense technical UI */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #c4c7c7;
+  border-radius: 0px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #747878;
+}
+

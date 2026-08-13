@@ -1,0 +1,6 @@
+{
+  "name": "RepoMind",
+  "description": "Codebase intelligence platform for searchable architecture, dependency maps, semantic query analysis, and change-impact insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
