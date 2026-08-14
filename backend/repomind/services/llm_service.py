@@ -1,9 +1,10 @@
 """LLM service to power natural language chat over codebase."""
 
 import structlog
-import google.generativeai as genai
-from typing import List, Dict, Any, Tuple
+from typing import List, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
+from openai import AsyncOpenAI
+import openai
 
 from repomind.config import get_settings
 from repomind.schemas.chat import ChatMessage, Citation
@@ -16,13 +17,16 @@ class LLMService:
     def __init__(self, session: AsyncSession):
         self.session = session
         self.settings = get_settings()
-        if self.settings.GEMINI_API_KEY:
-            genai.configure(api_key=self.settings.GEMINI_API_KEY)
-            self.model = genai.GenerativeModel('gemini-1.5-pro-latest')
+        if self.settings.OPENROUTER_API_KEY:
+            self.client = AsyncOpenAI(
+                base_url="https://openrouter.ai/api/v1",
+                api_key=self.settings.OPENROUTER_API_KEY,
+                timeout=15.0,
+            )
         else:
-            self.model = None
+            self.client = None
 
-    def _build_context_prompt(self, query: str, context_chunks: List[SearchResultItem], history: List[ChatMessage]) -> str:
+    def _build_context_prompt(self, query: str, context_chunks: List[SearchResultItem], history: List[ChatMessage]) -> List[dict]:
         """Construct the prompt with RAG context."""
         context_texts = []
         for i, chunk in enumerate(context_chunks):
@@ -33,44 +37,50 @@ class LLMService:
             
         context_str = "\n\n".join(context_texts)
         
-        history_str = ""
-        if history:
-            history_str = "Conversation History:\n"
-            for msg in history[-5:]:  # Include last 5 turns max
-                history_str += f"{msg.role.capitalize()}: {msg.content}\n"
-                
-        prompt = (
+        system_prompt = (
             "You are RepoMind, an expert software engineer assistant answering questions about a specific codebase.\n"
             "Use the provided context documents to answer the user's question accurately.\n"
             "If the answer cannot be found in the context, politely state that you don't have enough information.\n"
+            "CRITICAL RULE: NEVER ask the user to share, upload, or provide files. This is an automated system and the user cannot upload files in the chat. Answer using ONLY the provided context.\n"
             "When referencing code, always cite the file name.\n\n"
-            f"Context Documents:\n{context_str}\n\n"
-            f"{history_str}\n"
-            f"User Question: {query}\n\n"
-            "Answer:"
+            f"Context Documents:\n{context_str}\n"
         )
-        return prompt
+        
+        messages = [{"role": "system", "content": system_prompt}]
+        
+        if history:
+            for msg in history[-5:]:  # Include last 5 turns max
+                messages.append({"role": msg.role, "content": msg.content})
+                
+        messages.append({"role": "user", "content": query})
+        return messages
 
     async def generate_chat_response(
         self, query: str, context_chunks: List[SearchResultItem], history: List[ChatMessage] = None
     ) -> Tuple[str, List[Citation]]:
         """Generate response and map citations."""
-        if not self.model:
+        if not self.client:
             # Fallback for dev mode without API key
             return (
-                f"This is a mocked response to: '{query}'. Provide a GEMINI_API_KEY to enable real AI generation.",
+                f"This is a mocked response to: '{query}'. Provide an OPENROUTER_API_KEY to enable real AI generation.",
                 [Citation(file_path=c.file_path, start_line=c.start_line, end_line=c.end_line) for c in context_chunks]
             )
             
         history = history or []
-        prompt = self._build_context_prompt(query, context_chunks, history)
+        messages = self._build_context_prompt(query, context_chunks, history)
         
         try:
-            response = self.model.generate_content(prompt)
-            answer_text = response.text
+            response = await self.client.chat.completions.create(
+                model=self.settings.LLM_MODEL,
+                messages=messages,
+            )
+            if not response.choices:
+                logger.error("openrouter_empty_choices", response=str(response))
+                return ("Error: OpenRouter API did not return a valid response (empty choices). Please verify your account balance and API key.", [])
             
-            # Simple citation mapping (in production, we'd prompt the model to output specific citation markers
-            # like [Doc 1] and map them back to the source). For MVP, we return all provided contexts as citations.
+            answer_text = response.choices[0].message.content
+            
+            # Simple citation mapping — return all provided contexts as citations
             citations = [
                 Citation(file_path=c.file_path, start_line=c.start_line, end_line=c.end_line)
                 for c in context_chunks
@@ -78,6 +88,21 @@ class LLMService:
             
             return answer_text, citations
             
+        except openai.AuthenticationError as e:
+            logger.error("llm_authentication_failed", error=str(e))
+            return (
+                "Error: Your OpenRouter API key is invalid or missing. Please add a valid key to your .env file.",
+                [Citation(file_path=c.file_path, start_line=c.start_line, end_line=c.end_line) for c in context_chunks]
+            )
+        except openai.APIError as e:
+            logger.error("llm_api_error", error=str(e))
+            return (
+                f"Error from OpenRouter: {e.message}",
+                [Citation(file_path=c.file_path, start_line=c.start_line, end_line=c.end_line) for c in context_chunks]
+            )
         except Exception as e:
             logger.error("llm_generation_failed", error=str(e))
-            raise
+            return (
+                f"An unexpected error occurred while generating the response: {str(e)}",
+                [Citation(file_path=c.file_path, start_line=c.start_line, end_line=c.end_line) for c in context_chunks]
+            )

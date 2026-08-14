@@ -37,14 +37,14 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRY_HOURS: int = 24
 
-    # ── Gemini / LLM ────────────────────────────────────────
-    GEMINI_API_KEY: str = Field(
+    # ── LLM & Embeddings ────────────────────────────────────────
+    OPENROUTER_API_KEY: str = Field(
         default="",
-        description="Google Gemini API key for embeddings and LLM queries",
+        description="OpenRouter API key for LLM queries",
     )
-    EMBEDDING_MODEL: str = "text-embedding-004"
+    EMBEDDING_MODEL: str = "all-mpnet-base-v2"
     EMBEDDING_DIMENSION: int = 768
-    LLM_MODEL: str = "gemini-2.5-flash"
+    LLM_MODEL: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
     # ── Repository Cloning ───────────────────────────────────
     CLONE_BASE_PATH: str = Field(

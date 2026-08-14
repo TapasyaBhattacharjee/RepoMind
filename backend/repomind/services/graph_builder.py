@@ -58,6 +58,7 @@ class GraphBuilderService:
         
         rels_to_insert = []
         resolved_count = 0
+        seen_rels = set()
         
         for rel in all_extracted_rels:
             source_id = symbol_map.get(rel["source_name"])
@@ -67,16 +68,19 @@ class GraphBuilderService:
             # more sophisticated mapping (e.g. mapping file paths to a module symbol).
             # For this MVP, we only insert if both source and target resolved to a symbol.
             if source_id and target_id:
-                rels_to_insert.append(
-                    Relationship(
-                        repository_id=repository_id,
-                        source_symbol_id=source_id,
-                        target_symbol_id=target_id,
-                        relation_type=rel["relation_type"],
-                        source_line=rel["source_line"]
+                rel_key = (source_id, target_id, rel["relation_type"])
+                if rel_key not in seen_rels:
+                    seen_rels.add(rel_key)
+                    rels_to_insert.append(
+                        Relationship(
+                            repository_id=repository_id,
+                            source_symbol_id=source_id,
+                            target_symbol_id=target_id,
+                            relation_type=rel["relation_type"],
+                            source_line=rel["source_line"]
+                        )
                     )
-                )
-                resolved_count += 1
+                    resolved_count += 1
                 
         if rels_to_insert:
             self.session.add_all(rels_to_insert)

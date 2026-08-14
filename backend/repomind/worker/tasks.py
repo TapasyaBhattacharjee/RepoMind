@@ -335,6 +335,19 @@ async def _run_analysis_pipeline(task, repo_id: UUID, job_id: UUID, url: str, br
         # 8. Mark complete
         await _update_job_status(job_id, "COMPLETED", 100)
         await _update_repo_status(repo_id, "READY")
+        
+        # Add ActivityLog for completion
+        async with async_session_factory() as session:
+            from repomind.models.activity_log import ActivityLog
+            activity = ActivityLog(
+                repository_id=repo_id,
+                action="Full Workspace Indexing Completed",
+                status="SUCCESS",
+                details=f"{files_count} files parsed, {classes_count+functions_count} symbols linked."
+            )
+            session.add(activity)
+            await session.commit()
+            
         logger.info("pipeline_completed", repo_id=str(repo_id), job_id=str(job_id))
         
     except Exception as e:

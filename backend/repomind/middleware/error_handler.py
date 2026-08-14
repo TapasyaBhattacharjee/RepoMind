@@ -62,9 +62,11 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handle all other unhandled exceptions."""
     logger.exception("unhandled_exception", path=request.url.path, error=str(exc))
+    import traceback
+    tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
     return JSONResponse(
         status_code=500,
         content=ErrorResponse(
-            error=ErrorDetail(code="internal_error", message="An unexpected error occurred.")
+            error=ErrorDetail(code="internal_error", message=f"Unhandled: {str(exc)}\n{tb}")
         ).model_dump()
     )

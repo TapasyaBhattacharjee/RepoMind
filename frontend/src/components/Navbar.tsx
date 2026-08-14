@@ -59,19 +59,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="font-bold">{selectedWorkspace.name}</span>
                 <span className="material-symbols-outlined text-[14px]">arrow_drop_down</span>
               </button>
-              <div className="absolute top-full left-0 mt-1 w-48 bg-white border border-[#c4c7c7] rounded shadow-md hidden group-hover:block z-50 py-1">
-                {workspaces.map((ws) => (
-                  <button
-                    key={ws.id}
-                    onClick={() => onSelectWorkspace(ws)}
-                    className={`w-full text-left px-3 py-1.5 text-xs font-mono hover:bg-[#efeeec] flex items-center justify-between ${
-                      ws.id === selectedWorkspace.id ? 'bg-[#e3e2e0] font-bold text-black' : 'text-[#444748]'
-                    }`}
-                  >
-                    <span>{ws.name}</span>
-                    <span className="text-[10px] text-[#747878]">{ws.branch}</span>
-                  </button>
-                ))}
+              <div className="absolute top-full left-0 pt-1 w-48 hidden group-hover:block z-50">
+                <div className="bg-white border border-[#c4c7c7] rounded shadow-md py-1">
+                  {workspaces.map((ws) => (
+                    <button
+                      key={ws.id}
+                      onClick={() => onSelectWorkspace(ws)}
+                      className={`w-full text-left px-3 py-1.5 text-xs font-mono hover:bg-[#efeeec] flex items-center justify-between ${
+                        ws.id === selectedWorkspace.id ? 'bg-[#e3e2e0] font-bold text-black' : 'text-[#444748]'
+                      }`}
+                    >
+                      <span className="truncate mr-2">{ws.name}</span>
+                      <span className="text-[10px] text-[#747878] shrink-0">{ws.branch}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
             <span className="text-xs font-mono text-[#747878]">v1.0.4</span>

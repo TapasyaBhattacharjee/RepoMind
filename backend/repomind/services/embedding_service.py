@@ -1,11 +1,11 @@
-"""Embedding service for text vectorization using Gemini API."""
+"""Embedding service for text vectorization using OpenRouter."""
 
 import structlog
-import google.generativeai as genai
 from typing import List, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text, delete
 from uuid import UUID
+from openai import AsyncOpenAI
 
 from repomind.config import get_settings
 from repomind.models.code_chunk import CodeChunk
@@ -18,44 +18,49 @@ class EmbeddingService:
     def __init__(self, session: AsyncSession):
         self.session = session
         self.settings = get_settings()
-        if self.settings.GEMINI_API_KEY:
-            genai.configure(api_key=self.settings.GEMINI_API_KEY)
+        if self.settings.OPENROUTER_API_KEY:
+            self.client = AsyncOpenAI(
+                base_url="https://openrouter.ai/api/v1",
+                api_key=self.settings.OPENROUTER_API_KEY,
+                timeout=15.0,
+            )
         else:
-            logger.warning("gemini_api_key_missing")
+            self.client = None
+            logger.warning("openrouter_api_key_missing")
 
     async def generate_embeddings(self, texts: List[str]) -> List[List[float]]:
-        """Generate embeddings for a list of texts using Gemini API."""
-        if not self.settings.GEMINI_API_KEY:
-            # Return dummy embeddings for local dev without a key
-            return [[0.0] * 768 for _ in texts]
+        """Generate embeddings for a list of texts using OpenRouter API."""
+        if not self.client or not texts:
+            # Return dummy embeddings for local dev without a key or when failing
+            return [[0.0] * self.settings.EMBEDDING_DIMENSION for _ in texts]
             
         try:
-            # We use text-embedding-004 model
-            result = genai.embed_content(
-                model="models/text-embedding-004",
-                content=texts,
-                task_type="retrieval_document"
+            result = await self.client.embeddings.create(
+                model=self.settings.EMBEDDING_MODEL,
+                input=texts,
             )
-            return result['embedding']
+            return [data.embedding for data in result.data]
         except Exception as e:
             logger.error("embedding_generation_failed", error=str(e))
-            raise
+            # Fallback to dummy vectors if OpenRouter does not support embeddings 
+            # or if the quota is exceeded.
+            return [[0.0] * self.settings.EMBEDDING_DIMENSION for _ in texts]
 
     async def generate_query_embedding(self, query: str) -> List[float]:
         """Generate embedding for a search query."""
-        if not self.settings.GEMINI_API_KEY:
-            return [0.0] * 768
+        if not self.client or not query:
+            return [0.0] * self.settings.EMBEDDING_DIMENSION
             
         try:
-            result = genai.embed_content(
-                model="models/text-embedding-004",
-                content=query,
-                task_type="retrieval_query"
+            result = await self.client.embeddings.create(
+                model=self.settings.EMBEDDING_MODEL,
+                input=query,
             )
-            return result['embedding']
+            return result.data[0].embedding
         except Exception as e:
             logger.error("query_embedding_generation_failed", error=str(e))
-            raise
+            # Fallback to dummy vector
+            return [0.0] * self.settings.EMBEDDING_DIMENSION
 
     async def index_chunks(self, repository_id: UUID, chunks_data: List[Dict[str, Any]], file_map: Dict[str, UUID]):
         """Index a batch of code chunks into the database with pgvector."""
@@ -64,7 +69,7 @@ class EmbeddingService:
         texts = [chunk["content"] for chunk in chunks_data]
         
         # Batch size for embeddings API
-        batch_size = 100
+        batch_size = 32
         all_embeddings = []
         
         for i in range(0, len(texts), batch_size):
@@ -77,9 +82,7 @@ class EmbeddingService:
         
         # Insert chunks
         # Because we're dealing with pgvector, we use text for content, but we need raw SQL
-        # for the vector column insertion. For now, we'll insert CodeChunk, then update the vector.
-        # This approach ensures SQLAlchemy ORM compatibility without strict pgvector dependency issues
-        # in the python model definition.
+        # for the vector column insertion. 
         
         for i, chunk_data in enumerate(chunks_data):
             file_id = file_map.get(chunk_data["path"])

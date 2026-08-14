@@ -22,7 +22,7 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<NavTab>('landing');
   const [workspaces, setWorkspaces] = useState<Workspace[]>(WORKSPACES);
   const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace>(WORKSPACES[0]);
-  const [initialAskQuery, setInitialAskQuery] = useState<string>("What happens when a user places an order?");
+  const [initialAskQuery, setInitialAskQuery] = useState<string>('');
   const [initialImpactSymbol, setInitialImpactSymbol] = useState<string>('');
   const [initialFilePath, setInitialFilePath] = useState<string>('');
   
@@ -76,6 +76,21 @@ export default function App() {
     setWorkspaces((prev) => prev.map((w) => (w.id === newWs.id ? newWs : w)));
   };
 
+  const handleDeleteWorkspace = (id: string) => {
+    setWorkspaces((prev) => {
+      const updated = prev.filter((w) => w.id !== id);
+      if (selectedWorkspace.id === id) {
+        if (updated.length > 0) {
+          setSelectedWorkspace(updated[0]);
+          setCurrentTab('overview');
+        } else {
+          setCurrentTab('landing');
+        }
+      }
+      return updated;
+    });
+  };
+
   const isLanding = currentTab === 'landing';
 
   return (
@@ -112,6 +127,7 @@ export default function App() {
           <main className="flex-1 ml-[240px] flex flex-col overflow-y-auto">
             {currentTab === 'overview' && (
               <OverviewView
+                key={selectedWorkspace.id}
                 workspace={selectedWorkspace}
                 onSelectTab={setCurrentTab}
                 onSelectSymbol={(sym) => {
@@ -124,6 +140,7 @@ export default function App() {
 
             {currentTab === 'ask' && (
               <AskView
+                key={selectedWorkspace.id}
                 workspace={selectedWorkspace}
                 initialQuery={initialAskQuery}
               />
@@ -131,6 +148,7 @@ export default function App() {
 
             {currentTab === 'impact' && (
               <ImpactView
+                key={selectedWorkspace.id}
                 workspace={selectedWorkspace}
                 initialSymbol={initialImpactSymbol}
                 onSelectFile={(filePath) => {
@@ -142,6 +160,7 @@ export default function App() {
 
             {currentTab === 'architecture' && (
               <ArchitectureView
+                key={selectedWorkspace.id}
                 workspace={selectedWorkspace}
                 onSelectSymbol={(sym) => {
                   setInitialAskQuery(`What is the role of ${sym}?`);
@@ -151,11 +170,12 @@ export default function App() {
             )}
 
             {currentTab === 'files' && (
-              <FilesView workspace={selectedWorkspace} initialFilePath={initialFilePath} />
+              <FilesView key={selectedWorkspace.id} workspace={selectedWorkspace} initialFilePath={initialFilePath} />
             )}
 
             {currentTab === 'symbols' && (
               <SymbolsView
+                key={selectedWorkspace.id}
                 workspace={selectedWorkspace}
                 onSelectSymbol={(sym) => {
                   setInitialImpactSymbol(sym);
@@ -165,17 +185,19 @@ export default function App() {
             )}
 
             {currentTab === 'dependencies' && (
-              <DependenciesView workspace={selectedWorkspace} />
+              <DependenciesView key={selectedWorkspace.id} workspace={selectedWorkspace} />
             )}
 
             {currentTab === 'history' && (
-              <HistoryView workspace={selectedWorkspace} />
+              <HistoryView key={selectedWorkspace.id} workspace={selectedWorkspace} />
             )}
 
             {currentTab === 'settings' && (
               <SettingsView
+                key={selectedWorkspace.id}
                 workspace={selectedWorkspace}
                 onUpdateWorkspace={handleUpdateWorkspace}
+                onDeleteWorkspace={handleDeleteWorkspace}
               />
             )}
 
